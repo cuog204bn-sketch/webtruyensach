@@ -8,6 +8,9 @@ use App\Models\DanhmucTruyenModels;
 use App\Models\TruyenModels;
 use App\Models\TheloaiModels;
 use Illuminate\Support\Facades\File;
+use App\Models\Comment;
+use Illuminate\Support\Facades\Auth;
+use App\Models\Rating;
 
 class TruyenController extends Controller
 {
@@ -40,6 +43,7 @@ class TruyenController extends Controller
             'slugtruyen' => 'required|unique:tbl_truyen|max:255', // Kiểm tra trường 'tendanhmuc' là bắt buộc
             'tomtattruyen' => 'required', // Kiểm tra trường 'motadanhmuc' là bắt buộc]
             'tacgia' => 'required',
+            'truyennoibat' => 'required',
             'loaitruyen' => 'required',
             'luotxem' => 'required',
             'tukhoa' => 'required',
@@ -75,6 +79,7 @@ class TruyenController extends Controller
         $truyen->tomtattruyen = $data['tomtattruyen']; // Gán giá trị từ dữ liệu đầu vào cho trường 'motadanhmuc'
         $truyen->tacgia = $data['tacgia'];
         $truyen->kichhoat = $data['kichhoat']; // Gán giá trị từ dữ liệu đầu vào cho trường 'kichhoat'
+        $truyen->truyen_noibat = $data['truyennoibat']; // Gán giá trị từ dữ liệu đầu vào cho trường 'kichhoat'
         $truyen->id_danhmuc = $data['danhmuctruyen'];
         $path = 'public/uploads/truyen/';
 
@@ -121,6 +126,7 @@ class TruyenController extends Controller
             'tacgia' => 'required',
             'loaitruyen' => 'required',
             'luotxem' => 'required',
+            'truyennoibat' => 'required',
             'tukhoa' => 'required',
             'danhmuctruyen' => 'required',
             'kichhoat' => 'required',
@@ -148,6 +154,7 @@ class TruyenController extends Controller
         $truyen->tacgia = $data['tacgia'];
         $truyen->kichhoat = $data['kichhoat']; // Gán giá trị từ dữ liệu đầu vào cho trường 'kichhoat'
         $truyen->id_danhmuc = $data['danhmuctruyen'];
+        $truyen->truyen_noibat = $data['truyennoibat']; // Gán giá trị từ dữ liệu đầu vào cho trường 'kichhoat'
         $path = 'public/uploads/truyen/';
         $truyen->updated_at = Carbon::now('Asia/Ho_Chi_Minh'); //su dung thoi gian hien tai
 
@@ -183,5 +190,116 @@ class TruyenController extends Controller
         }
         TruyenModels::find($id)->delete();
         return redirect()->back()->with('status', 'Xóa  truyện thành công');
+    }
+    /**
+     * Lưu bình luận mới vào cơ sở dữ liệu.
+     */
+    public function storeComment(Request $request)
+    {
+        // 1. Lấy người dùng từ Request
+        // Middleware 'auth:nguoidangtruyen' đã xác thực và gắn người dùng vào đây.
+        $user = $request->user('nguoidangtruyen');
+
+        // 2. Kiểm tra (chỉ để phòng trường hợp lỗi session)
+        if (!$user) {
+            return back()->withErrors(['comment' => 'Không thể xác định người dùng. Vui lòng đăng nhập lại.']);
+        }
+
+        // 3. Xác thực dữ liệu
+        $request->validate([
+            'noidung' => 'required|string|min:1|max:1000',
+            'truyen_id' => 'required|exists:tbl_truyen,id',
+        ]);
+
+        // 4. Tạo bình luận mới
+        Comment::create([
+            'truyen_id' => $request->truyen_id,
+            'user_id' => $user->id, // ✅ SỬ DỤNG ID TỪ $user
+            'noidung' => $request->noidung,
+            'trangthai' => 1
+        ]);
+
+        // 5. Quay lại trang
+        return back()->with('success', 'Bình luận của bạn đã được gửi!');
+    }
+    public function updateComment(Request $request, $comment_id)
+    {
+        $request->validate([
+            'noidung' => 'required|string|min:1|max:1000',
+        ]);
+
+        $comment = Comment::findOrFail($comment_id);
+        $user_id = $request->user('nguoidangtruyen')->id;
+
+        // Kiểm tra xem đây có đúng là chủ của bình luận không
+        if ($comment->user_id !== $user_id) {
+            return response()->json(['error' => 'Bạn không có quyền sửa bình luận này.'], 403);
+        }
+
+        $comment->noidung = $request->noidung;
+        $comment->save();
+
+        // Trả về nội dung mới dưới dạng JSON cho AJAX
+        return response()->json([
+            'success' => 'Cập nhật bình luận thành công!',
+            'noidung_moi' => $comment->noidung
+        ]);
+    }
+
+    //================================================
+    // ✨ HÀM MỚI: XÓA BÌNH LUẬN ✨
+    //================================================
+    public function destroyComment(Request $request, $comment_id)
+    {
+        $comment = Comment::findOrFail($comment_id);
+        $user_id = $request->user('nguoidangtruyen')->id;
+
+        // Kiểm tra xem đây có đúng là chủ của bình luận không
+        // (Hoặc bạn có thể thêm logic cho admin, ví dụ: || $request->user('admin')->is_admin())
+        if ($comment->user_id !== $user_id) {
+            return back()->with('error', 'Bạn không có quyền xóa bình luận này.');
+        }
+
+        $comment->delete();
+        return back()->with('success', 'Đã xóa bình luận.');
+    }
+    // Đặt hàm này bên dưới hàm storeComment
+
+    //================================================
+    // ✨ HÀM MỚI: LƯU ĐÁNH GIÁ (RATING) ✨
+    //================================================
+    public function storeRating(Request $request)
+    {
+        $request->validate([
+            'truyen_id' => 'required|exists:tbl_truyen,id',
+            'rating' => 'required|integer|min:1|max:5',
+        ]);
+
+        $user = $request->user('nguoidangtruyen');
+
+        // Sử dụng updateOrCreate để:
+        // 1. Cập nhật nếu đã đánh giá rồi
+        // 2. Tạo mới nếu chưa đánh giá
+        Rating::updateOrCreate(
+            [
+                'truyen_id' => $request->truyen_id,
+                'user_id' => $user->id
+            ],
+            [
+                'rating' => $request->rating
+            ]
+        );
+
+        // Tính lại điểm trung bình
+        $truyen = TruyenModels::with('ratings')->findOrFail($request->truyen_id);
+        $averageRating = round($truyen->ratings->avg('rating'), 1);
+        $ratingCount = $truyen->ratings->count();
+
+        // Trả về kết quả cho AJAX
+        return response()->json([
+            'success' => 'Cảm ơn bạn đã đánh giá!',
+            'averageRating' => $averageRating,
+            'ratingCount' => $ratingCount
+        ]);
     }
 }

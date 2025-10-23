@@ -12,7 +12,7 @@ class DanhmucTruyenController extends Controller
      */
     public function index()
     {
-        $danhmuctruyen = DanhmucTruyenModels::orderBy('id', 'desc')->get(); // Lấy tất cả danh mục
+        $danhmuctruyen = DanhmucTruyenModels::orderBy('views', 'desc')->get();
         return view('admincp.danhmuctruyen.index')->with(compact('danhmuctruyen'));
     }
 

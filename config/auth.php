@@ -14,10 +14,10 @@ return [
     */
 
     'defaults' => [
-        'guard' => env('AUTH_GUARD', 'web'),
-        'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
+        'guard' => 'web', // Giữ nguyên cho web
+        'passwords' => 'users',
     ],
-
+    'api_guard' => 'sanctum',
     /*
     |--------------------------------------------------------------------------
     | Authentication Guards
@@ -39,8 +39,20 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+        ], // <-- PHẢI CÓ DẤU PHẨY NÀY
+
+        // Khối bạn vừa thêm
+        'nguoidangtruyen' => [
+            'driver' => 'session',
+            'provider' => 'nguoidangtruyen_provider',
+        ], // <-- BẠN CÓ THIẾU DẤU PHẨY Ở ĐÂY KHÔNG?
+
+        'api' => [
+            'driver' => 'token',
+            'provider' => 'users',
+            'hash' => false,
         ],
-    ],
+    ], // <-- PHẢI CÓ DẤU PHẨY NÀY
 
     /*
     |--------------------------------------------------------------------------
@@ -58,18 +70,18 @@ return [
     | Supported: "database", "eloquent"
     |
     */
-
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', App\Models\User::class),
-        ],
+            'model' => App\Models\User::class,
+        ], // <-- PHẢI CÓ DẤU PHẨY NÀY
 
-        // 'users' => [
-        //     'driver' => 'database',
-        //     'table' => 'users',
-        // ],
-    ],
+        // Khối bạn vừa thêm
+        'nguoidangtruyen_provider' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\NguoiDangTruyen::class,
+        ], // <-- BẠN CÓ THIẾU DẤU PHẨY Ở ĐÂY KHÔNG?
+    ], // <-- PHẢI CÓ DẤU PHẨY NÀY
 
     /*
     |--------------------------------------------------------------------------

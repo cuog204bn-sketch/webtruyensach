@@ -4,7 +4,11 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\ChapterModels;
+use Illuminate\Support\Facades\Log;
 use App\Models\TruyenModels;
+use App\Notifications\NewChapterNotification; // <-- THÊM MỚI
+use Illuminate\Support\Facades\Notification;
+
 
 class ChapterController extends Controller
 {
@@ -57,6 +61,28 @@ class ChapterController extends Controller
         $chapter->kichhoat_chapter = $data['kichhoat_chapter']; // Gán giá trị từ dữ liệu đầu vào cho trường 'kichhoat'
         $chapter->id_truyen = $data['id_truyen'];
         $chapter->save(); // Lưu dữ liệu vào cơ sở dữ liệu
+        try {
+            // Lấy thông tin truyện liên quan (cần có quan hệ 'truyen' trong ChapterModels)
+            $truyen = $chapter->truyen;
+
+            // Nếu truyện tồn tại và đã được kích hoạt
+            if ($truyen && $truyen->kichhoat == 0) {
+                // Lấy danh sách những người đang theo dõi truyện này
+                $followers = $truyen->followers; // Sử dụng quan hệ đã tạo ở bước trước
+
+                // Gửi notification đến tất cả followers
+                if ($followers->isNotEmpty()) {
+                    Notification::send($followers, new NewChapterNotification($chapter));
+                }
+            }
+        } catch (\Exception $e) {
+            // Ghi log lỗi nếu có vấn đề khi gửi thông báo, nhưng không làm dừng quá trình
+            Log::error('Error sending new chapter notification: ' . $e->getMessage());
+        }
+        // =============================================
+        // ✨ KẾT THÚC CODE GỬI THÔNG BÁO ✨
+        // =============================================
+
         return redirect()->back()->with('success', 'Thêm Chapter thành công'); // Chuyển hướng về trang trước và hiển thị thông báo
     }
 

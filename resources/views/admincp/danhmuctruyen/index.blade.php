@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('content')
-@include('layouts.nav')
+{{-- @include('layouts.nav') --}}
 <div class="container">
     <div class="row justify-content-center">
         <div class="col-md-8">
@@ -20,6 +20,7 @@
       <th scope="col">Tên Danh Mục</th>
       <th scope="col">Slug Danh Mục</th>
       <th scope="col">Mô Tả</th>
+      <th scope="col">Lượt xem</th> 
       <th scope="col">Trạng Thái</th>
       <th scope="col">Quản Lý</th>
       
@@ -32,6 +33,7 @@
       <td>{{ $danhmuc->tendanhmuc }}</td>
       <td>{{ $danhmuc->slugdanhmuc }}</td>
       <td>{{ $danhmuc->motadanhmuc }}</td>
+      <td>{{ $danhmuc->views }}</td>
       <td>
         @if($danhmuc->kichhoat == 0)
         <span class="text text-success">Kích hoạt</span>
